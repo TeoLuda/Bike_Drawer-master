@@ -383,7 +383,7 @@ if not bikes:
 else:
     # Plotly chart
     fig = build_figure(bikes)
-    st.plotly_chart(fig, use_container_width=True, key="main_chart")
+    st.plotly_chart(fig, width="stretch", key="main_chart")
 
     # Comparison table
     st.markdown("### 📊 Geometry Comparison")
