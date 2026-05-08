@@ -17,28 +17,69 @@ COLORS = ['#e6194b', '#3cb44b', '#4363d8', '#f58231', '#911eb4',
 
 
 def draw_bike(chainstay_len, seat_tube_len, seat_tube_angle, reach, stack,
-              wheelbase, y_rh=70, color='g', name='new bike', linewidth=2):
-    """Draw a simplified bike frame wireframe on the current axes."""
-    seat_tube_angle = math.radians(seat_tube_angle)
+              wheelbase, y_rh=70, color='g', name='new bike', linewidth=2,
+              head_tube_angle=73.0, head_tube_len=155):
+    """Draw a simplified bike frame wireframe on the current axes.
 
-    bb_x = chainstay_len   # bottom-bracket is at (bb_x, 0)
-    st_top_x = bb_x - seat_tube_len * math.cos(seat_tube_angle)
-    st_top_y = seat_tube_len * math.sin(seat_tube_angle)
+    Parameters
+    ----------
+    chainstay_len : float
+        Actual chainstay tube length (hypotenuse), mm.
+    seat_tube_len : float
+        Seat tube length (centre-to-top), mm.
+    seat_tube_angle : float
+        Seat tube angle from the horizontal, degrees.
+    reach : float
+        Horizontal distance from BB centre to head-tube top, mm.
+    stack : float
+        Vertical distance from BB centre to head-tube top, mm.
+    wheelbase : float
+        Distance between front and rear axle centres, mm.
+    y_rh : float
+        BB drop — vertical distance from BB to the axle line, mm.
+    head_tube_angle : float
+        Head tube angle from the horizontal, degrees.
+    head_tube_len : float
+        Head tube length, mm.
+    """
+    sta_rad = math.radians(seat_tube_angle)
+    hta_rad = math.radians(head_tube_angle)
+
+    # --- Key point: Bottom Bracket ---
+    # Chainstay is the hypotenuse from BB to rear axle.
+    # Rear axle is at (0, y_rh) and BB is at (bb_x, 0), so:
+    #   chainstay² = bb_x² + y_rh²  =>  bb_x = sqrt(chainstay² - y_rh²)
+    bb_x = math.sqrt(chainstay_len**2 - y_rh**2)
+
+    # --- Seat tube top ---
+    st_top_x = bb_x - seat_tube_len * math.cos(sta_rad)
+    st_top_y = seat_tube_len * math.sin(sta_rad)
+
+    # --- Head tube top (defined by stack & reach from BB) ---
     ht_top_x = bb_x + reach
     ht_top_y = stack
+
+    # --- Head tube bottom (using head tube angle and length) ---
+    # The head tube runs along the head-tube axis.  Going downward from the
+    # top, the x increases and y decreases (angle from horizontal).
+    ht_bot_x = ht_top_x + head_tube_len * math.cos(hta_rad)
+    ht_bot_y = ht_top_y - head_tube_len * math.sin(hta_rad)
 
     # Chainstay: rear axle -> BB
     plt.plot([0, bb_x], [y_rh, 0], color=color, linewidth=linewidth)
     # Seat stay: rear axle -> seat tube top
     plt.plot([0, st_top_x], [y_rh, st_top_y], color=color, linewidth=linewidth)
-    # Top tube: seat tube top -> head tube top
-    plt.plot([st_top_x, ht_top_x], [st_top_y, ht_top_y], color=color, linewidth=linewidth)
     # Seat tube: BB -> seat tube top
     plt.plot([bb_x, st_top_x], [0, st_top_y], color=color, linewidth=linewidth)
-    # Down tube: BB -> head tube top
-    plt.plot([bb_x, ht_top_x], [0, ht_top_y], color=color, linewidth=linewidth)
-    # Fork: head tube top -> front axle
-    plt.plot([ht_top_x, wheelbase], [ht_top_y, y_rh], color=color,
+    # Top tube: seat tube top -> head tube top
+    plt.plot([st_top_x, ht_top_x], [st_top_y, ht_top_y], color=color, linewidth=linewidth)
+    # Head tube: head tube top -> head tube bottom
+    plt.plot([ht_top_x, ht_bot_x], [ht_top_y, ht_bot_y], color=color,
+             linewidth=linewidth + 1)
+    # Down tube: BB -> head tube bottom
+    plt.plot([bb_x, ht_bot_x], [0, ht_bot_y], color=color, linewidth=linewidth)
+    # Fork: head tube bottom -> front axle
+    plt.plot([ht_bot_x, wheelbase], [ht_bot_y, y_rh], color=color,
              linewidth=linewidth, label=name)
 
     # Draw wheels as circles
@@ -66,7 +107,7 @@ class MainWindow(QMainWindow):
         self.head_tube_len = 155
         self.head_tube_angle = 73.25
         self.seat_tube_angle = 73.5
-        self.chainstay_len = 410
+        self.chainstay_len = 405
         self.wheelbase = 988
         self.stack = 567
         self.reach = 391
@@ -115,6 +156,7 @@ class MainWindow(QMainWindow):
             ("Seat tube len:",  "seatl_new",    self.seat_tube_len),
             ("Seat tube ang:",  "seata_new",    self.seat_tube_angle),
             ("Head tube ang:",  "htubea_new",   self.head_tube_angle),
+            ("Head tube len:",  "htubel_new",   self.head_tube_len),
         ]
 
         for row, (label_text, attr_name, default_val) in enumerate(fields):
@@ -175,6 +217,7 @@ class MainWindow(QMainWindow):
         self.seatl_new.setText(str(geo["seat_tube_len"]))
         self.seata_new.setText(str(geo["seat_tube_angle"]))
         self.htubea_new.setText(str(geo["head_tube_angle"]))
+        self.htubel_new.setText(str(geo["head_tube_len"]))
 
         label = f"{bike_name}  {size}"
         self.bikeName_new.setText(label)
@@ -196,6 +239,7 @@ class MainWindow(QMainWindow):
             self.seat_tube_len = float(self.seatl_new.text())
             self.seat_tube_angle = float(self.seata_new.text())
             self.head_tube_angle = float(self.htubea_new.text())
+            self.head_tube_len = float(self.htubel_new.text())
         except ValueError:
             print("Please enter valid numeric values for geometry.")
             return False
@@ -214,7 +258,9 @@ class MainWindow(QMainWindow):
 
         draw_bike(self.chainstay_len, self.seat_tube_len, self.seat_tube_angle,
                   self.reach, self.stack, self.wheelbase,
-                  self.y_rh, self.color, self.name)
+                  self.y_rh, self.color, self.name,
+                  head_tube_angle=self.head_tube_angle,
+                  head_tube_len=self.head_tube_len)
         plt.xlabel("mm")
         plt.ylabel("mm")
         plt.title("Bike Frame Geometry Comparison")
